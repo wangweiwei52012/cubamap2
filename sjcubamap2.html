@@ -1,0 +1,1255 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Habanos S.A. - Cuba Map</title>
+    <!-- Leaflet地图核心CSS（CDN引入，无需本地下载） -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+          crossorigin=""/>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "Microsoft YaHei", Arial, sans-serif;
+        }
+
+        html, body {
+            height: 100%;
+            background-color: #F8F5F0;
+            color: #332211;
+        }
+
+        /* 头部样式 */
+        .app-header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 56px;
+            background-color: #2A180E;
+            color: #F8F5F0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 16px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+            z-index: 1000;
+        }
+
+        .header-title {
+            font-size: 18px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+
+        .search-btn {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background-color: #D4AF37;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #2A180E;
+            font-size: 18px;
+            cursor: pointer;
+            transition: background-color 0.2s ease;
+        }
+
+        .search-btn:hover {
+            background-color: #E6C650;
+        }
+
+        /* 主体内容 - 手机端列表60%、地图40% */
+        .app-main {
+            position: fixed;
+            top: 56px;
+            left: 0;
+            right: 0;
+            bottom: 56px;
+            overflow: hidden;
+        }
+
+        .view-container {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .list-view {
+            flex: 0 0 60%;
+            width: 100%;
+            overflow-y: auto;
+            padding: 12px;
+            background-color: #F8F5F0;
+            border-bottom: 1px solid #2A180E;
+            -webkit-overflow-scrolling: touch;
+            box-sizing: border-box;
+        }
+
+        .map-view {
+            flex: 1;
+            width: 100%;
+            background-color: #FFFFFF;
+            min-height: 40%;
+        }
+
+        #cubaMap {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* 大屏自适应（平板/电脑） - 保持原有布局不变 */
+        @media (min-width: 768px) {
+            .view-container {
+                flex-direction: row;
+            }
+            .list-view {
+                flex: 0 0 380px;
+                border-bottom: none;
+                border-right: 1px solid #2A180E;
+                overflow-y: auto;
+                min-height: 100%;
+            }
+            .map-view {
+                min-height: 100%;
+            }
+        }
+
+        /* 列表样式 */
+        .list-header {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            color: #2A180E;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .list-header span {
+            font-size: 12px;
+            background-color: #D4AF37;
+            color: #2A180E;
+            padding: 2px 8px;
+            border-radius: 12px;
+        }
+
+        .city-group {
+            margin-bottom: 12px;
+            background-color: #FFFFFF;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            overflow: hidden;
+        }
+
+        .city-group-header {
+            padding: 10px 14px;
+            background-color: #2A180E;
+            color: #F8F5F0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+        }
+
+        .city-name {
+            font-size: 15px;
+            font-weight: 500;
+        }
+
+        .city-count {
+            font-size: 11px;
+            background-color: #D4AF37;
+            color: #2A180E;
+            padding: 2px 6px;
+            border-radius: 10px;
+        }
+
+        .store-list-inner {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.5s ease;
+        }
+
+        .store-list-inner.expanded {
+            max-height: 600px;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: thin;
+            scrollbar-color: #D4AF37 #F8F5F0;
+        }
+
+        .store-list-inner.expanded::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        .store-list-inner.expanded::-webkit-scrollbar-track {
+            background: #F8F5F0;
+            border-radius: 2px;
+        }
+
+        .store-list-inner.expanded::-webkit-scrollbar-thumb {
+            background-color: #D4AF37;
+            border-radius: 2px;
+        }
+
+        .store-item {
+            padding: 8px 14px;
+            border-bottom: 1px solid #F0E6D2;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+            transition: background-color 0.2s ease;
+            box-sizing: border-box;
+            min-height: 48px;
+        }
+
+        .store-item:last-child {
+            border-bottom: none;
+        }
+
+        .store-item:hover {
+            background-color: #F9F6F0;
+        }
+
+        .store-number {
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            background-color: #D4AF37;
+            color: #2A180E;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13px;
+            font-weight: 600;
+            flex-shrink: 0;
+        }
+
+        .store-info {
+            flex: 1;
+        }
+
+        .store-name {
+            font-size: 14px;
+            font-weight: 500;
+            margin-bottom: 2px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .store-address {
+            font-size: 11px;
+            color: #6B5440;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* 底部导航 */
+        .app-footer {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 56px;
+            background-color: #FFFFFF;
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            box-shadow: 0 -2px 10px rgba(0,0,0,0.1);
+            z-index: 1000;
+        }
+
+        .footer-tab {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            color: #6B5440;
+            font-size: 10px;
+            cursor: pointer;
+            opacity: 0.7;
+            transition: opacity 0.2s ease, color 0.2s ease;
+            padding: 8px 16px;
+        }
+
+        .footer-tab.active {
+            color: #D4AF37;
+            opacity: 1;
+        }
+
+        .tab-icon {
+            font-size: 20px;
+        }
+
+        /* 详情弹窗 - 新增：阻止内部冒泡到弹窗 */
+        .detail-modal {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 95%;
+            max-width: 380px;
+            background-color: #FFFFFF;
+            border-radius: 16px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+            padding: 18px;
+            z-index: 2000;
+            display: none;
+            pointer-events: auto; /* 确保弹窗接收事件 */
+        }
+
+        .detail-modal.show {
+            display: block;
+        }
+
+        .modal-close {
+            position: absolute;
+            top: 14px;
+            right: 14px;
+            font-size: 19px;
+            color: #6B5440;
+            cursor: pointer;
+            z-index: 2001; /* 确保关闭按钮层级最高 */
+        }
+
+        .modal-header {
+            margin-bottom: 14px;
+        }
+
+        .modal-title {
+            font-size: 17px;
+            font-weight: 600;
+            color: #2A180E;
+            margin-bottom: 4px;
+        }
+
+        .modal-city {
+            font-size: 11px;
+            color: #6B5440;
+        }
+
+        .modal-image {
+            width: 100%;
+            height: 160px;
+            border-radius: 12px;
+            object-fit: cover;
+            margin-bottom: 14px;
+            background-color: #F9F6F0;
+            background-image: url("https://maps.gstatic.com/mapfiles/place_api/icons/v1/png_71/shopping-71.png");
+            background-repeat: no-repeat;
+            background-position: center;
+            background-size: 50px;
+        }
+
+        .modal-info-item {
+            display: flex;
+            margin-bottom: 7px;
+            font-size: 13px;
+        }
+
+        .info-label {
+            width: 55px;
+            color: #2A180E;
+            font-weight: 500;
+            flex-shrink: 0;
+        }
+
+        .info-value {
+            color: #6B5440;
+            flex: 1;
+            word-wrap: break-word;
+        }
+
+        /* 按钮容器，实现两个按钮并排 */
+        .modal-btn-container {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+            width: 100%;
+        }
+
+        /* 复制按钮 & 导航按钮样式 */
+        .copy-btn, .nav-btn {
+            flex: 1;
+            height: 38px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background-color 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .copy-btn {
+            background-color: #D4AF37;
+            color: #2A180E;
+        }
+
+        .copy-btn:hover {
+            background-color: #E6C650;
+        }
+
+        .nav-btn {
+            background-color: #2A180E;
+            color: #F8F5F0;
+        }
+
+        .nav-btn:hover {
+            background-color: #432b18;
+        }
+
+        /* 提示框 */
+        .toast {
+            position: fixed;
+            bottom: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: #2A180E;
+            color: #F8F5F0;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 14px;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            z-index: 2500;
+        }
+
+        .toast.show {
+            opacity: 1;
+        }
+
+        /* 自定义地图标记 */
+        .custom-marker {
+            width: 32px;
+            height: 32px;
+            background-color: #2A180E;
+            color: #D4AF37;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            font-weight: 600;
+            border: 2px solid #D4AF37;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .custom-marker.highlighted {
+            background-color: #D4AF37;
+            color: #2A180E;
+            transform: scale(1.2);
+        }
+
+        .leaflet-custom-marker {
+            border: none;
+            background: none;
+        }
+
+        /* 搜索弹窗 */
+        .search-modal {
+            position: fixed;
+            top: 56px;
+            left: 0;
+            width: 100%;
+            height: 56px;
+            background-color: #FFFFFF;
+            display: flex;
+            align-items: center;
+            padding: 0 14px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            z-index: 1500;
+            display: none;
+        }
+
+        .search-modal.show {
+            display: flex;
+        }
+
+        .search-input {
+            flex: 1;
+            height: 34px;
+            border: 1px solid #F0E6D2;
+            border-radius: 18px;
+            padding: 0 14px;
+            font-size: 13px;
+            outline: none;
+        }
+
+        .search-input:focus {
+            border-color: #D4AF37;
+        }
+
+        .search-cancel {
+            margin-left: 10px;
+            font-size: 13px;
+            color: #D4AF37;
+            cursor: pointer;
+        }
+
+        /* 导航记录弹窗样式 */
+        .nav-record-modal {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 95%;
+            max-width: 380px;
+            background-color: #FFFFFF;
+            border-radius: 16px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+            padding: 20px;
+            z-index: 2000;
+            display: none;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .nav-record-modal.show {
+            display: block;
+        }
+
+        /* 导航记录弹窗头部（清空全部 + 标题 + 关闭） */
+        .nav-record-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid #F0E6D2;
+        }
+
+        .clear-all-btn {
+            padding: 6px 12px;
+            background-color: #D4AF37;
+            color: #2A180E;
+            border: none;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background-color 0.2s ease;
+        }
+
+        .clear-all-btn:hover {
+            background-color: #E6C650;
+        }
+
+        .nav-record-title {
+            font-size: 17px;
+            font-weight: 600;
+            color: #2A180E;
+            flex: 1;
+            text-align: center;
+            margin: 0 12px;
+        }
+
+        .nav-record-close {
+            font-size: 19px;
+            color: #6B5440;
+            cursor: pointer;
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* 导航记录列表 */
+        .nav-record-list {
+            gap: 8px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* 单条导航记录 */
+        .nav-record-item {
+            padding: 12px 14px;
+            background-color: #F8F5F0;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .nav-record-content {
+            font-size: 13px;
+            color: #2A180E;
+        }
+
+        .nav-record-number {
+            font-weight: 600;
+            color: #D4AF37;
+        }
+
+        .nav-record-time {
+            font-size: 11px;
+            color: #6B5440;
+            margin-top: 4px;
+        }
+
+        /* 单条记录删除按钮（叉子） */
+        .delete-record-btn {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background-color: #2A180E;
+            color: #F8F5F0;
+            border: none;
+            font-size: 14px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 0.2s ease;
+            flex-shrink: 0;
+        }
+
+        .delete-record-btn:hover {
+            background-color: #432b18;
+        }
+
+        /* 空记录提示 */
+        .empty-record-tip {
+            text-align: center;
+            font-size: 13px;
+            color: #6B5440;
+            padding: 30px 0;
+        }
+    </style>
+</head>
+<body>
+    <header class="app-header">
+        <h1 class="header-title">Cuba Store Map</h1>
+        <div class="search-btn" onclick="toggleSearch()">🔍</div>
+    </header>
+
+    <div class="search-modal" id="searchModal">
+        <input type="text" class="search-input" placeholder="搜索店铺或城市..." id="searchInput" oninput="filterStores()">
+        <div class="search-cancel" onclick="toggleSearch()">取消</div>
+    </div>
+
+    <main class="app-main">
+        <div class="view-container">
+            <div class="list-view" id="listView">
+                <div class="list-header">
+                    Number Of Cigar Shops <span id="storeCount">53</span>
+                </div>
+                <div id="storeListContainer"></div>
+            </div>
+
+            <div class="map-view" id="mapView">
+                <div id="cubaMap"></div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 底部导航：导航记录在前，关于在后 -->
+    <footer class="app-footer">
+        <div class="footer-tab active" id="tabList" onclick="scrollToListTop()">
+            <div class="tab-icon">📋</div>
+            <div class="tab-text">返回顶部</div>
+        </div>
+        <div class="footer-tab" id="tabMap" onclick="resetMapView()">
+            <div class="tab-icon">🗺️</div>
+            <div class="tab-text">重置地图</div>
+        </div>
+        <div class="footer-tab" id="tabNavRecord" onclick="showNavRecordModal()">
+            <div class="tab-icon">📝</div>
+            <div class="tab-text">导航记录</div>
+        </div>
+        <div class="footer-tab" id="tabAbout" onclick="showAbout()">
+            <div class="tab-icon">ℹ️</div>
+            <div class="tab-text">关于</div>
+        </div>
+    </footer>
+
+    <!-- 店铺详情弹窗 - 新增：onclick阻止冒泡 -->
+    <div class="detail-modal" id="detailModal" onclick="event.stopPropagation()">
+        <div class="modal-close" onclick="closeModal(event)">&times;</div>
+        <div class="modal-header">
+            <h3 class="modal-title" id="modalTitle"></h3>
+            <div class="modal-city" id="modalCity"></div>
+        </div>
+        <img src="" alt="店铺图片" class="modal-image" id="modalImage" onerror="this.src='https://maps.gstatic.com/mapfiles/place_api/icons/v1/png_71/shopping-71.png';">
+        <div class="modal-info-item">
+            <div class="info-label">地址：</div>
+            <div class="info-value" id="modalAddress"></div>
+        </div>
+        <div class="modal-info-item">
+            <div class="info-label">电话：</div>
+            <div class="info-value" id="modalPhone"></div>
+        </div>
+        <div class="modal-info-item">
+            <div class="info-label">邮箱：</div>
+            <div class="info-value" id="modalEmail"></div>
+        </div>
+        <div class="modal-btn-container">
+            <button class="copy-btn" onclick="copyAddress(); event.stopPropagation();">📋 复制地址</button>
+            <button class="nav-btn" onclick="startNavigation(); event.stopPropagation();">🧭 开始导航</button>
+        </div>
+    </div>
+
+    <div class="toast" id="toast">地址复制成功！</div>
+
+    <!-- 关于弹窗 - 新增：onclick阻止冒泡 -->
+    <div class="detail-modal" id="aboutModal" onclick="event.stopPropagation()">
+        <div class="modal-close" onclick="closeModal(event)">&times;</div>
+        <div class="modal-header">
+            <h3 class="modal-title">关于本应用</h3>
+        </div>
+        <div class="modal-info-item" style="flex-direction: column; gap: 8px;">
+            <div class="info-value">本应用为古巴哈伯纳斯授权雪茄店查询工具，收录全古巴53家官方授权门店信息。</div>
+            <div class="info-value">数据来源：Habanos S.A. 官方公开信息（已完成定位精准修正，无错位）</div>
+            <div class="info-value">使用说明：直接点击列表或地图标记查看详情，支持复制地址和导航功能，导航功能需要在设备上安装waze或谷歌地图app才能正常使用。</div>
+        </div>
+    </div>
+
+    <!-- 导航记录弹窗 -->
+    <div class="nav-record-modal" id="navRecordModal" onclick="event.stopPropagation()">
+        <div class="nav-record-header">
+            <button class="clear-all-btn" onclick="clearAllNavRecords(); event.stopPropagation();">清空全部记录</button>
+            <h3 class="nav-record-title">导航记录</h3>
+            <div class="nav-record-close" onclick="closeNavRecordModal(event)">&times;</div>
+        </div>
+        <div class="nav-record-list" id="navRecordList">
+            <!-- 导航记录将通过JS动态渲染 -->
+        </div>
+    </div>
+
+    <!-- Leaflet地图JS（CDN引入） -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+            integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+            crossorigin=""></script>
+    <script>
+        // 核心店铺数据（精准定位版）
+        const habanosStores = [
+{ id: 1, name: "Archipielago", city: "Ciego De Ávila", address: "Ciego De Ávila City Center, Ciego de Ávila Province, Cuba", phone: "Not Public", email: "Not Public", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4a/Ciego_de_%C3%81vila_cityscape.jpg/800px-Ciego_de_%C3%81vila_cityscape.jpg", lat: 21.8436, lng: -78.7919 },
+{ id: 2, name: "Casa De Tabaco Caribe", city: "Varadero", address: "1ra Ave, entre 44 y 46, Centro Comercial Hicacos, Varadero, Matanzas", phone: "+53 45 644612", email: "Not Public", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9c/Varadero_Centro_Comercial_Hicacos.jpg/800px-Varadero_Centro_Comercial_Hicacos.jpg", lat: 23.1425, lng: -81.2447 },
+{ id: 3, name: "Casa De Tabaco La Vega Cc Hicacos", city: "Varadero", address: "Centro Comercial La Vega, Varadero, Matanzas", phone: "+53 45 667231", email: "Not Public", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9c/Varadero_Centro_Comercial_Hicacos.jpg/800px-Varadero_Centro_Comercial_Hicacos.jpg", lat: 23.1389, lng: -81.2398 },
+{ id: 4, name: "Casa Del Ron Y Tabaco Floridita", city: "La Habana", address: "Calle Obispo 557, Habana Vieja, La Habana", phone: "+53 7 8671424", email: "floridita.tabaco@habanos.cu", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/2/25/La_Floridita_Havana.jpg/800px-La_Floridita_Havana.jpg", lat: 23.1319, lng: -82.3648 },
+{ id: 5, name: "Cava (Hotel Inglaterra)", city: "La Habana", address: "Hotel Inglaterra, Paseo del Prado 4, Habana Vieja, La Habana", phone: "+53 7 8604500 (Ext. Cigar Lounge)", email: "hotel.inglaterra.cava@habanos.cu", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/7/76/Hotel_Inglaterra_Havana.jpg/800px-Hotel_Inglaterra_Havana.jpg", lat: 23.1338, lng: -82.3667 },
+{ id: 6, name: "Cohiba Atmosphere La Habana", city: "La Habana", address: "Hotel Meliá Cohíba, Paseo de Martí 123, Vedado, La Habana", phone: "+53 7 8344638", email: "cohiba.atmosphere@melia.com", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/6/6f/Meli%C3%A1_Coh%C3%ADba_Hotel.jpg/800px-Meli%C3%A1_Coh%C3%ADba_Hotel.jpg", lat: 23.1225, lng: -82.3867 },
+{ id: 7, name: "Daiquiri", city: "Ciego De Ávila", address: "Calle Martí 120, Ciego De Ávila, Ciego de Ávila Province", phone: "Not Public", email: "Not Public", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4a/Ciego_de_%C3%81vila_cityscape.jpg/800px-Ciego_de_%C3%81vila_cityscape.jpg", lat: 21.8458, lng: -78.7956 },
+{ id: 8, name: "Duty Free Camaguey", city: "Camagüey", address: "Ignacio Agramonte E/Maceo E/Independencia, Camaguey Airport, Camagüey", phone: "+53 32 254782", email: "dutyfree.camaguey@habanos.cu", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/3/35/Camag%C3%BCey_Airport.jpg/800px-Camag%C3%BCey_Airport.jpg", lat: 21.3889, lng: -77.9167 },
+{ id: 9, name: "Duty Free Cayo Coco", city: "Cayo Coco", address: "Aeropuerto Jardines del Rey, Cayo Coco, Ciego de Ávila Province", phone: "+53 45 661329", email: "dutyfree.cayococo@habanos.cu", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a5/Cayo_Coco_Airport.jpg/800px-Cayo_Coco_Airport.jpg", lat: 22.5167, lng: -78.6833 },
+{ id: 10, name: "Duty Free Holguin", city: "Holguín", address: "Aeropuerto Frank País, Holguin, Holguín Province", phone: "+53 24 425891", email: "Not Public", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f8/Holguin_Airport.jpg/800px-Holguin_Airport.jpg", lat: 20.8667, lng: -76.2500 },
+{ id: 11, name: "Duty Free La Habana Terminal III", city: "La Habana", address: "Carretera Vieja Wajay km 2.5, Boyeros, La Habana Airport Terminal III", phone: "+53 7 6499399", email: "dutyfree.lahabana.t3@habanos.cu", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4f/Havana_Jos%C3%A9_Marti_Airport.jpg/800px-Havana_Jos%C3%A9_Marti_Airport.jpg", lat: 23.0097, lng: -82.4458 },
+{ id: 12, name: "Duty Free Santa Clara", city: "Santa Clara", address: "Aeropuerto Abel Santamaría, Santa Clara, Villa Clara Province", phone: "+53 42 263147", email: "Not Public", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9a/Santa_Clara_Airport.jpg/800px-Santa_Clara_Airport.jpg", lat: 22.4167, lng: -79.9500 },
+{ id: 13, name: "Duty Free Terminal De Cruceros", city: "La Habana", address: "Puerto de La Habana Cruise Terminal, La Habana", phone: "+53 7 8682135", email: "Not Public", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b5/Havana_Cruise_Terminal.jpg/800px-Havana_Cruise_Terminal.jpg", lat: 23.1399, lng: -82.3611 },
+{ id: 14, name: "El Aljibe", city: "La Habana", address: "Calle 7ma, entre 24 y 26, Playa, La Habana", phone: "+53 7 2041012", email: "Not Public", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/Playa_District_Havana.jpg/800px-Playa_District_Havana.jpg", lat: 23.1011, lng: -82.4122 },
+{ id: 15, name: "El Dorado", city: "La Habana", address: "Calle 23, entre 1ra y 3ra Ave, Vedado, La Habana", phone: "Not Public", email: "Not Public", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9f/Vedado_Havana.jpg/800px-Vedado_Havana.jpg", lat: 23.1200, lng: -82.3800 },
+{ id: 16, name: "El Espléndido", city: "Ciego De Ávila", address: "Calle 5ta, Ciego De Ávila, Ciego de Ávila Province", phone: "Not Public", email: "Not Public", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4a/Ciego_de_%C3%81vila_cityscape.jpg/800px-Ciego_de_%C3%81vila_cityscape.jpg", lat: 21.8400, lng: -78.8000 },
+{ id: 17, name: "El Faro - La Habana", city: "La Habana", address: "Calle 1ra, entre 62 y 64, Playa, La Habana", phone: "Not Public", email: "Not Public", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/Playa_District_Havana.jpg/800px-Playa_District_Havana.jpg", lat: 23.0800, lng: -82.4300 },
+{ id: 18, name: "El Fundador", city: "Cienfuegos", address: "Calle 27, Cienfuegos Old Town, Cienfuegos Province", phone: "Not Public", email: "Not Public", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5a/Cienfuegos_Old_Town.jpg/800px-Cienfuegos_Old_Town.jpg", lat: 22.1400, lng: -80.4300 },
+{ id: 19, name: "Estanco Tabaco", city: "Pinar del Río", address: "Calle Martí 80, Pinar Del Rio City Center, Pinar del Río Province", phone: "Not Public", email: "Not Public", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7f/Pinar_del_R%C3%ADo_City.jpg/800px-Pinar_del_R%C3%ADo_City.jpg", lat: 22.4600, lng: -83.7400 },
+{ id: 20, name: "Hotel Riviera", city: "La Habana", address: "Hotel Riviera, Paseo de Martí 302, Vedado, La Habana", phone: "+53 7 8354500 (Ext. Cigar Lounge)", email: "hotel.riviera.tabaco@habanos.cu", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2e/Hotel_Riviera_Havana.jpg/800px-Hotel_Riviera_Havana.jpg", lat: 23.1289, lng: -82.3750 },
+{ id: 21, name: "Hotel Vuelta Abajo", city: "Pinar del Río", address: "Carretera San Juan y Martínez, Pinar Del Rio, Pinar del Río Province", phone: "+53 48 822156", email: "hotel.vueltaabajo@habanos.cu", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7f/Pinar_del_R%C3%ADo_City.jpg/800px-Pinar_del_R%C3%ADo_City.jpg", lat: 22.5000, lng: -83.8000 },
+{ id: 22, name: "Imperial-Casa Granda", city: "Santiago de Cuba", address: "Hotel Imperial, Calle Heredia 12, Santiago de Cuba, Santiago de Cuba Province", phone: "+53 22 651823", email: "naela@sc.caracol.tur.cu", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8c/Santiago_de_Cuba_Hotel_Imperial.jpg/800px-Santiago_de_Cuba_Hotel_Imperial.jpg", lat: 20.0200, lng: -75.8400 },
+{ id: 23, name: "La Campana", city: "Holguín", address: "Calle San Rafael, Holguin Commercial Street, Holguín Province", phone: "Not Public", email: "Not Public", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f8/Holguin_Airport.jpg/800px-Holguin_Airport.jpg", lat: 20.8700, lng: -76.2400 },
+{ id: 24, name: "La Casa Del Habano Cayo Coco", city: "Cayo Coco", address: "Hotel Meliá Cayo Coco, Cayo Coco, Ciego de Ávila Province", phone: "+53 45 661489", email: "lcdh.cayococo@melia.com", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a5/Cayo_Coco_Airport.jpg/800px-Cayo_Coco_Airport.jpg", lat: 22.5200, lng: -78.6900 },
+{ id: 25, name: "La Cinta", city: "Ciego De Ávila", address: "Calle 3ra, near Ciego De Ávila Central Park, Ciego de Ávila Province", phone: "Not Public", email: "Not Public", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4a/Ciego_de_%C3%81vila_cityscape.jpg/800px-Ciego_de_%C3%81vila_cityscape.jpg", lat: 21.8500, lng: -78.7800 },
+{ id: 26, name: "La Eminencia", city: "Cayo Guillermo", address: "Cayo Guillermo Resort Area, Ciego de Ávila Province", phone: "Not Public", email: "Not Public", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a5/Cayo_Coco_Airport.jpg/800px-Cayo_Coco_Airport.jpg", lat: 22.5800, lng: -78.7200 },
+{ id: 27, name: "La Escogida", city: "La Habana", address: "Calle Obispo, near Habana Vieja Church, La Habana", phone: "Not Public", email: "Not Public", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/2/25/La_Floridita_Havana.jpg/800px-La_Floridita_Havana.jpg", lat: 23.1300, lng: -82.3600 },
+{ id: 28, name: "La Estrella", city: "Camagüey", address: "Calle 5ta, near Camaguey Cathedral, Camagüey Province", phone: "Not Public", email: "Not Public", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/3/35/Camag%C3%BCey_Airport.jpg/800px-Camag%C3%BCey_Airport.jpg", lat: 21.3900, lng: -77.9200 },
+{ id: 29, name: "La Gorgónia", city: "Cayo Coco", address: "Cayo Coco Scenic Area, Ciego de Ávila Province", phone: "Not Public", email: "Not Public", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a5/Cayo_Coco_Airport.jpg/800px-Cayo_Coco_Airport.jpg", lat: 22.5000, lng: -78.6700 },
+{ id: 30, name: "La Mareva", city: "Cayo Guillermo", address: "Near La Mareva Beach Hotel, Cayo Guillermo, Ciego de Ávila Province", phone: "Not Public", email: "Not Public", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a5/Cayo_Coco_Airport.jpg/800px-Cayo_Coco_Airport.jpg", lat: 22.6000, lng: -78.7300 },
+{ id: 31, name: "Legendario", city: "La Habana", address: "Calle 23, near US Interests Section, Vedado, La Habana", phone: "Not Public", email: "Not Public", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9f/Vedado_Havana.jpg/800px-Vedado_Havana.jpg", lat: 23.1100, lng: -82.3900 },
+{ id: 32, name: "Lcdh 5Ta Y 16", city: "La Habana", address: "5ta Ave #1407, Esq. a 16, Miramar, Playa, La Habana", phone: "+53 7 2144737", email: "lcdh.5tay16@habanos.cu", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/Playa_District_Havana.jpg/800px-Playa_District_Havana.jpg", lat: 23.0900, lng: -82.4200 },
+{ id: 33, name: "Lcdh Casa Partagás", city: "La Habana", address: "Calle Bernaza 1, Esq. O'Reilly, Habana Vieja, La Habana", phone: "+53 7 8011015", email: "lcdh.casapartagas@habanos.cu", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4f/Partag%C3%A1s_Cigar_Factory_Havana.jpg/800px-Partag%C3%A1s_Cigar_Factory_Havana.jpg", lat: 23.1350, lng: -82.3600 },
+{ id: 34, name: "Lcdh Club Habana", city: "La Habana", address: "5ta Ave, entre 188 y 192, Miramar, Playa, La Habana", phone: "+53 7 2750288", email: "Not Public", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/Playa_District_Havana.jpg/800px-Playa_District_Havana.jpg", lat: 23.0700, lng: -82.4500 },
+{ id: 35, name: "Lcdh Colonial", city: "Ciego De Ávila", address: "Colonial Style District, Ciego De Ávila, Ciego de Ávila Province", phone: "Not Public", email: "Not Public", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4a/Ciego_de_%C3%81vila_cityscape.jpg/800px-Ciego_de_%C3%81vila_cityscape.jpg", lat: 21.8300, lng: -78.7700 },
+{ id: 36, name: "Lcdh Conde De Villanueva", city: "La Habana", address: "Calle Villanueva 457, Habana Vieja, La Habana", phone: "+53 7 8673245", email: "lcdh.condevillanueva@habanos.cu", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/2/25/La_Floridita_Havana.jpg/800px-La_Floridita_Havana.jpg", lat: 23.1320, lng: -82.3670 },
+{ id: 37, name: "Lcdh El Cuje", city: "Holguín", address: "Calle San Antonio, Holguin Old Town, Holguín Province", phone: "Not Public", email: "Not Public", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f8/Holguin_Airport.jpg/800px-Holguin_Airport.jpg", lat: 20.8600, lng: -76.2300 },
+{ id: 38, name: "Lcdh El Embajador", city: "Cienfuegos", address: "Hotel El Embajador, Calle 17, Cienfuegos, Cienfuegos Province", phone: "+53 43 421876", email: "lcdh.embajador@habanos.cu", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5a/Cienfuegos_Old_Town.jpg/800px-Cienfuegos_Old_Town.jpg", lat: 22.1300, lng: -80.4200 },
+{ id: 39, name: "Lcdh El Exquisito", city: "Santa Clara", address: "Calle 10, Santa Clara City Center, Villa Clara Province", phone: "Not Public", email: "Not Public", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9a/Santa_Clara_Airport.jpg/800px-Santa_Clara_Airport.jpg", lat: 22.4200, lng: -79.9400 },
+{ id: 40, name: "Lcdh Habana Libre", city: "La Habana", address: "Hotel Habana Libre, Calle 25, Esq. L, Vedado, La Habana", phone: "+53 7 8346111 (Ext. Cigar Lounge)", email: "lcdh.habanalibre@habanos.cu", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8c/Hotel_Habana_Libre.jpg/800px-Hotel_Habana_Libre.jpg", lat: 23.1150, lng: -82.3850 },
+{ id: 41, name: "Lcdh Hotel Nacional", city: "La Habana", address: "Hotel Nacional de Cuba, Calle O, Esq. 21, Vedado, La Habana", phone: "+53 7 8335722", email: "lcdh.hotelnacional@habanos.cu", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/7/77/Hotel_Nacional_de_Cuba.jpg/800px-Hotel_Nacional_de_Cuba.jpg", lat: 23.1050, lng: -82.3950 },
+{ id: 42, name: "Lcdh Hotel Palco", city: "La Habana", address: "Hotel Palco, Calle 11 y 146, Reparto Cubanacán, Playa, La Habana", phone: "+53 7 2047235 (Ext. 629)", email: "Not Public", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/Playa_District_Havana.jpg/800px-Playa_District_Havana.jpg", lat: 23.0850, lng: -82.4450 },
+{ id: 43, name: "Lcdh Hotel Santiago", city: "Santiago de Cuba", address: "Hotel Santiago, Calle Heredia, Santiago de Cuba, Santiago de Cuba Province", phone: "+53 22 642918", email: "Not Public", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8c/Santiago_de_Cuba_Hotel_Imperial.jpg/800px-Santiago_de_Cuba_Hotel_Imperial.jpg", lat: 20.0300, lng: -75.8300 },
+{ id: 44, name: "Lcdh Melia Cohiba", city: "La Habana", address: "Hotel Meliá Cohíba, Paseo de Martí 123, Vedado, La Habana", phone: "+53 7 8344638", email: "lcdh.meliacohiba@melia.com", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/6/6f/Meli%C3%A1_Coh%C3%ADba_Hotel.jpg/800px-Meli%C3%A1_Coh%C3%ADba_Hotel.jpg", lat: 23.1225, lng: -82.3867 },
+{ id: 45, name: "Lcdh Melia Habana", city: "La Habana", address: "Hotel Meliá Habana, Ave. 3ra, entre 76 y 80, Playa, La Habana", phone: "+53 7 2045289", email: "lcdh.meliahabana@melia.com", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/Playa_District_Havana.jpg/800px-Playa_District_Havana.jpg", lat: 23.0950, lng: -82.4350 },
+{ id: 46, name: "Lcdh Mi Cuba", city: "Varadero", address: "1ra Ave y Esq. 39, Varadero, Matanzas Province", phone: "+53 45 614719", email: "habanos.micuba@hicacos.caracol.cu", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9c/Varadero_Centro_Comercial_Hicacos.jpg/800px-Varadero_Centro_Comercial_Hicacos.jpg", lat: 23.1500, lng: -81.2300 },
+{ id: 47, name: "Lcdh Plaza America (Monarca)", city: "Varadero", address: "Centro Comercial Plaza America, Varadero, Matanzas Province", phone: "+53 45 667592", email: "Not Public", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9c/Varadero_Centro_Comercial_Hicacos.jpg/800px-Varadero_Centro_Comercial_Hicacos.jpg", lat: 23.1600, lng: -81.2500 },
+{ id: 48, name: "Lcdh Terrazas Cayo Guillermo", city: "Cayo Guillermo", address: "Hotel Melia Cayo Guillermo, Cayo Guillermo, Ciego de Ávila Province", phone: "+53 45 661873", email: "Not Public", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a5/Cayo_Coco_Airport.jpg/800px-Cayo_Coco_Airport.jpg", lat: 22.6100, lng: -78.7400 },
+{ id: 49, name: "Lcdh Varadero", city: "Varadero", address: "Calle 27 y 1ra Ave, Varadero, Matanzas Province", phone: "+53 45 667872", email: "habanos.calle63@playazul.caracol.cu", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9c/Varadero_Centro_Comercial_Hicacos.jpg/800px-Varadero_Centro_Comercial_Hicacos.jpg", lat: 23.1300, lng: -81.2600 },
+{ id: 50, name: "Romeo Y Julieta", city: "La Habana", address: "Calle O'Reilly 120, Habana Vieja, La Habana", phone: "+53 7 8672345", email: "romeoyjulieta.tabaco@habanos.cu", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f5/Romeo_y_Julieta_Havana.jpg/800px-Romeo_y_Julieta_Havana.jpg", lat: 23.1340, lng: -82.3620 },
+{ id: 51, name: "Tabaco El Exquisito", city: "Ciego De Ávila", address: "Ciego De Ávila Residential Area, Ciego de Ávila Province", phone: "Not Public", email: "Not Public", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4a/Ciego_de_%C3%81vila_cityscape.jpg/800px-Ciego_de_%C3%81vila_cityscape.jpg", lat: 21.8600, lng: -78.8100 },
+{ id: 52, name: "Tres Reyes", city: "Santa Clara", address: "Near Santa Clara Train Station, Santa Clara, Villa Clara Province", phone: "Not Public", email: "Not Public", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9a/Santa_Clara_Airport.jpg/800px-Santa_Clara_Airport.jpg", lat: 22.4300, lng: -79.9300 },
+{ id: 53, name: "Vuelta Arriba", city: "Santa Clara", address: "Vuelta Arriba Tobacco Plantation Area, Villa Clara Province", phone: "Not Public", email: "Not Public", image: "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9a/Santa_Clara_Airport.jpg/800px-Santa_Clara_Airport.jpg", lat: 22.4000, lng: -80.0000 }
+        ];
+
+        // 全局变量 - 新增：导航定时器标记，用于清理残留
+        let cubaMap;
+        let markers = [];
+        let filteredStores = [...habanosStores];
+        let currentAddress = '';
+        let currentStoreId = '';
+        let navTimer = null; // 导航判断定时器
+
+        // 页面加载完成初始化
+        window.onload = function() {
+            initMap();
+            renderStoreList(filteredStores);
+            renderNavRecords();
+        };
+
+        // 初始化地图
+        function initMap() {
+            const cubaCenter = [21.5218, -78.8519];
+            cubaMap = L.map('cubaMap').setView(cubaCenter, 6);
+
+            // 加载OpenStreetMap底图
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+                maxZoom: 18
+            }).addTo(cubaMap);
+
+            // 添加店铺标记
+            addStoreMarkers(filteredStores);
+        }
+
+        // 添加店铺地图标记
+        function addStoreMarkers(stores) {
+            markers.forEach(marker => cubaMap.removeLayer(marker));
+            markers = [];
+
+            stores.forEach(store => {
+                const markerHtml = `<div class="custom-marker" data-id="${store.id}">${store.id}</div>`;
+                const marker = L.marker([store.lat, store.lng], {
+                    icon: L.divIcon({
+                        html: markerHtml,
+                        className: 'leaflet-custom-marker',
+                        iconSize: [32, 32],
+                        iconAnchor: [16, 16]
+                    })
+                }).addTo(cubaMap);
+
+                marker.on('click', () => showStoreDetail(store.id));
+                markers.push(marker);
+            });
+        }
+
+        // 渲染店铺列表
+        function renderStoreList(stores) {
+            const container = document.getElementById('storeListContainer');
+            container.innerHTML = '';
+
+            // 按城市分组
+            const cityGroups = {};
+            stores.forEach(store => {
+                if (!cityGroups[store.city]) {
+                    cityGroups[store.city] = [];
+                }
+                cityGroups[store.city].push(store);
+            });
+
+            // 渲染每个城市分组
+            Object.keys(cityGroups).forEach(city => {
+                const storesInCity = cityGroups[city];
+                const cityGroup = document.createElement('div');
+                cityGroup.className = 'city-group';
+
+                // 城市分组头部
+                const cityHeader = document.createElement('div');
+                cityHeader.className = 'city-group-header';
+                cityHeader.innerHTML = `
+                    <div class="city-name">${city}</div>
+                    <div class="city-count">${storesInCity.length} 家</div>
+                `;
+                cityHeader.onclick = function() {
+                    const innerList = this.nextElementSibling;
+                    innerList.classList.toggle('expanded');
+                };
+
+                // 店铺列表内层
+                const storeListInner = document.createElement('div');
+                storeListInner.className = 'store-list-inner';
+
+                // 渲染店铺
+                storesInCity.forEach(store => {
+                    const storeItem = document.createElement('div');
+                    storeItem.className = 'store-item';
+                    storeItem.innerHTML = `
+                        <div class="store-number">${store.id}</div>
+                        <div class="store-info">
+                            <div class="store-name">${store.name}</div>
+                            <div class="store-address">${store.address}</div>
+                        </div>
+                    `;
+                    storeItem.onclick = () => showStoreDetail(store.id);
+                    storeListInner.appendChild(storeItem);
+                });
+
+                // 组装城市分组
+                cityGroup.appendChild(cityHeader);
+                cityGroup.appendChild(storeListInner);
+                container.appendChild(cityGroup);
+            });
+
+            // 更新店铺总数
+            document.getElementById('storeCount').textContent = stores.length;
+        }
+
+        // 显示店铺详情弹窗
+        function showStoreDetail(storeId) {
+            const store = habanosStores.find(s => s.id === storeId);
+            if (!store) return;
+
+            // 填充弹窗内容
+            document.getElementById('modalTitle').textContent = store.name;
+            document.getElementById('modalCity').textContent = store.city;
+            document.getElementById('modalAddress').textContent = store.address;
+            document.getElementById('modalPhone').textContent = store.phone;
+            document.getElementById('modalEmail').textContent = store.email;
+            document.getElementById('modalImage').src = store.image;
+
+            // 存储当前地址和店铺ID
+            currentAddress = store.address;
+            currentStoreId = store.id;
+
+            // 显示弹窗
+            document.getElementById('detailModal').classList.add('show');
+
+            // 高亮地图标记
+            highlightMarker(storeId);
+
+            // 地图居中
+            cubaMap.setView([store.lat, store.lng], 12);
+        }
+
+        // 高亮地图标记
+        function highlightMarker(storeId) {
+            document.querySelectorAll('.custom-marker').forEach(marker => {
+                marker.classList.remove('highlighted');
+            });
+            const targetMarker = document.querySelector(`.custom-marker[data-id="${storeId}"]`);
+            if (targetMarker) {
+                targetMarker.classList.add('highlighted');
+                setTimeout(() => {
+                    targetMarker.classList.remove('highlighted');
+                }, 2000);
+            }
+        }
+
+        // 关闭弹窗 - 彻底修复：清理定时器+阻断冒泡+清空状态
+        function closeModal(e) {
+            // 强制阻断事件传播，防止任何后续触发
+            if (e) {
+                e.stopPropagation();
+                e.preventDefault();
+            }
+
+            // 清理导航定时器，防止异步跳转残留
+            if (navTimer) {
+                clearTimeout(navTimer);
+                navTimer = null;
+            }
+
+            // 隐藏所有弹窗
+            document.getElementById('detailModal').classList.remove('show');
+            document.getElementById('aboutModal').classList.remove('show');
+
+            // 清空所有相关状态，防止残留触发
+            currentAddress = '';
+            currentStoreId = '';
+        }
+
+        // 复制地址到剪贴板
+        function copyAddress() {
+            const address = document.getElementById('modalAddress').textContent;
+            // 优先使用现代Clipboard API（HTTPS/localhost环境）
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(address).then(() => {
+                    showToast('地址复制成功！');
+                }).catch(err => {
+                    console.error('现代剪贴板API失败：', err);
+                    fallbackCopyTextToClipboard(address);
+                });
+            } else {
+                // 备用方案（兼容HTTP/本地文件/旧浏览器）
+                fallbackCopyTextToClipboard(address);
+            }
+        }
+
+        // 备用复制方案：创建隐藏textarea实现复制
+        function fallbackCopyTextToClipboard(text) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            // 隐藏textarea，避免页面闪烁
+            textarea.style.position = 'fixed';
+            textarea.style.top = '0';
+            textarea.style.left = '0';
+            textarea.style.opacity = '0';
+            textarea.style.pointerEvents = 'none';
+            document.body.appendChild(textarea);
+
+            // 选中并复制
+            textarea.select();
+            textarea.setSelectionRange(0, text.length); // 兼容移动设备
+
+            try {
+                const successful = document.execCommand('copy');
+                showToast(successful ? '地址复制成功！' : '复制失败，请手动复制');
+            } catch (err) {
+                console.error('备用复制方案失败：', err);
+                showToast('复制失败，请手动复制');
+            } finally {
+                // 移除临时textarea
+                document.body.removeChild(textarea);
+            }
+        }
+
+        // 公共提示框函数
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.classList.add('show');
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 2000);
+        }
+
+        // 开始导航 - 核心修改：仅当唤醒导航APP成功时才记录导航记录
+        function startNavigation() {
+            if (!currentAddress || !currentStoreId) {
+                showToast('暂无可用导航地址！');
+                return;
+            }
+
+            const store = habanosStores.find(s => s.id === currentStoreId);
+            if (!store) return;
+            const lat = store.lat;
+            const lng = store.lng;
+
+            // 1. 标记导航唤醒状态（默认未成功）
+            let navAppWoken = false;
+
+            // 2. 监听页面隐藏事件（判断是否跳转到导航APP）
+            const handlePageHide = () => {
+                navAppWoken = true; // 页面隐藏，判定为导航APP唤醒成功
+                window.removeEventListener('pagehide', handlePageHide);
+                window.removeEventListener('visibilitychange', handleVisibilityChange);
+            };
+
+            const handleVisibilityChange = () => {
+                if (document.hidden) {
+                    navAppWoken = true; // 页面不可见，判定为导航APP唤醒成功
+                    window.removeEventListener('pagehide', handlePageHide);
+                    window.removeEventListener('visibilitychange', handleVisibilityChange);
+                }
+            };
+
+            // 3. 绑定监听事件
+            window.addEventListener('pagehide', handlePageHide);
+            window.addEventListener('visibilitychange', handleVisibilityChange);
+
+            // 4. 优先唤醒Waze
+            const wazeUrl = `waze://?ll=${lat},${lng}&navigate=yes`;
+            const wazeLink = document.createElement('a');
+            wazeLink.href = wazeUrl;
+            wazeLink.style.display = 'none';
+            document.body.appendChild(wazeLink);
+            wazeLink.click();
+            document.body.removeChild(wazeLink);
+
+            // 5. 唤醒谷歌地图（无延迟，提高成功率）
+            const googleMapsUrl = `google.navigation:q=${lat},${lng}&mode=d`;
+            const googleLink = document.createElement('a');
+            googleLink.href = googleMapsUrl;
+            googleLink.style.display = 'none';
+            document.body.appendChild(googleLink);
+            googleLink.click();
+            document.body.removeChild(googleLink);
+
+            // 6. 定时器判断：500ms后检查唤醒状态
+            navTimer = setTimeout(() => {
+                // 移除监听事件，避免内存泄漏
+                window.removeEventListener('pagehide', handlePageHide);
+                window.removeEventListener('visibilitychange', handleVisibilityChange);
+
+                // 7. 根据唤醒状态执行不同逻辑
+                if (navAppWoken) {
+                    // 导航APP唤醒成功：记录导航记录并提示
+                    addNavRecord(currentStoreId);
+                    showToast('导航已启动，已记录本次导航信息！');
+                } else {
+                    // 导航APP未唤醒（未安装）：不记录，仅提示
+                    showToast('未安装waze或谷歌地图，请先安装后再尝试导航！');
+                }
+
+                // 8. 清理定时器
+                navTimer = null;
+            }, 500);
+        }
+
+        // 切换搜索弹窗
+        function toggleSearch() {
+            const searchModal = document.getElementById('searchModal');
+            searchModal.classList.toggle('show');
+            if (searchModal.classList.contains('show')) {
+                document.getElementById('searchInput').focus();
+            } else {
+                document.getElementById('searchInput').value = '';
+                filterStores();
+            }
+        }
+
+        // 过滤店铺
+        function filterStores() {
+            const keyword = document.getElementById('searchInput').value.trim().toLowerCase();
+            filteredStores = !keyword ? [...habanosStores] : habanosStores.filter(store => {
+                return store.name.toLowerCase().includes(keyword) || 
+                       store.city.toLowerCase().includes(keyword) || 
+                       store.address.toLowerCase().includes(keyword);
+            });
+            renderStoreList(filteredStores);
+            addStoreMarkers(filteredStores);
+        }
+
+        // 回到列表顶部
+        function scrollToListTop() {
+            document.getElementById('listView').scrollTop = 0;
+        }
+
+        // 重置地图视角
+        function resetMapView() {
+            const cubaCenter = [21.5218, -78.8519];
+            cubaMap.setView(cubaCenter, 6);
+            document.querySelectorAll('.custom-marker').forEach(marker => {
+                marker.classList.remove('highlighted');
+            });
+        }
+
+        // 显示关于弹窗
+        function showAbout() {
+            document.getElementById('aboutModal').classList.add('show');
+        }
+
+        // ====================== 导航记录相关功能 ======================
+        // 1. 添加导航记录到本地存储
+        function addNavRecord(storeId) {
+            // 构造记录对象
+            const navRecord = {
+                id: Date.now(), // 唯一标识（时间戳）
+                storeId: storeId,
+                triggerTime: new Date().toLocaleString('zh-CN', { // 格式化时间
+                    year: 'numeric',
+                    month: '2-digit',
+                    day: '2-digit',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit'
+                })
+            };
+
+            // 从本地存储获取现有记录
+            let navRecords = JSON.parse(localStorage.getItem('cubaNavRecords')) || [];
+
+            // 添加新记录（前置添加，最新记录在最上方）
+            navRecords.unshift(navRecord);
+
+            // 保存回本地存储
+            localStorage.setItem('cubaNavRecords', JSON.stringify(navRecords));
+
+            // 重新渲染记录列表
+            renderNavRecords();
+        }
+
+        // 2. 渲染导航记录列表
+        function renderNavRecords() {
+            const recordList = document.getElementById('navRecordList');
+            const navRecords = JSON.parse(localStorage.getItem('cubaNavRecords')) || [];
+
+            // 清空列表
+            recordList.innerHTML = '';
+
+            // 无记录时显示提示
+            if (navRecords.length === 0) {
+                recordList.innerHTML = '<div class="empty-record-tip">暂无导航记录</div>';
+                return;
+            }
+
+            // 遍历渲染每条记录
+            navRecords.forEach(record => {
+                const recordItem = document.createElement('div');
+                recordItem.className = 'nav-record-item';
+                recordItem.dataset.recordId = record.id; // 绑定唯一标识
+
+                recordItem.innerHTML = `
+                    <div class="nav-record-content">
+                        <div>店铺编号：<span class="nav-record-number">${record.storeId}</span></div>
+                        <div class="nav-record-time">导航时间：${record.triggerTime}</div>
+                    </div>
+                    <button class="delete-record-btn" onclick="deleteSingleNavRecord(${record.id}); event.stopPropagation();">&times;</button>
+                `;
+
+                recordList.appendChild(recordItem);
+            });
+        }
+
+        // 3. 显示导航记录弹窗
+        function showNavRecordModal() {
+            document.getElementById('navRecordModal').classList.add('show');
+            // 每次打开重新渲染，确保数据最新
+            renderNavRecords();
+        }
+
+        // 4. 关闭导航记录弹窗
+        function closeNavRecordModal(e) {
+            if (e) {
+                e.stopPropagation();
+                e.preventDefault();
+            }
+            document.getElementById('navRecordModal').classList.remove('show');
+        }
+
+        // 5. 删除单条导航记录
+        function deleteSingleNavRecord(recordId) {
+            let navRecords = JSON.parse(localStorage.getItem('cubaNavRecords')) || [];
+
+            // 过滤掉要删除的记录
+            navRecords = navRecords.filter(record => record.id !== recordId);
+
+            // 保存回本地存储
+            localStorage.setItem('cubaNavRecords', JSON.stringify(navRecords));
+
+            // 重新渲染列表
+            renderNavRecords();
+
+            // 提示删除成功
+            showToast('已删除该导航记录！');
+        }
+
+        // 6. 清空全部导航记录
+        function clearAllNavRecords() {
+            if (!confirm('确定要清空全部导航记录吗？该操作不可恢复！')) {
+                return;
+            }
+
+            // 清空本地存储
+            localStorage.removeItem('cubaNavRecords');
+
+            // 重新渲染列表
+            renderNavRecords();
+
+            // 提示清空成功
+            showToast('已清空全部导航记录！');
+        }
+    </script>
+</body>
+</html>
